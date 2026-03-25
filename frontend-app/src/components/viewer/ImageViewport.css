@@ -1,0 +1,209 @@
+.image-viewport {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+  min-height: 0;
+}
+
+.image-viewport:hover {
+  border-color: var(--vp-color, var(--border));
+  box-shadow: 0 0 0 1px var(--vp-color, transparent), 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.vp-drag {
+  border-color: var(--cyan) !important;
+  box-shadow: var(--shadow-glow-cyan) !important;
+}
+
+/* Header */
+.vp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  gap: 8px;
+  background: var(--bg-deep);
+}
+
+.vp-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vp-index {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  flex-shrink: 0;
+}
+
+/* "display" badge — inline in the header, no layout impact */
+.vp-display-tag {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--bg-overlay);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.vp-filename {
+  font-size: 10px;
+  color: var(--text-muted);
+  max-width: 100px;
+}
+
+.vp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Panels */
+.vp-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  flex: 1;
+  min-height: 0;
+  background: var(--border);
+}
+
+.vp-panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-deep);
+  overflow: hidden;
+  min-height: 100px;
+}
+
+.vp-panel-spatial { cursor: crosshair; }
+
+.vp-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.vp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  cursor: pointer;
+  padding: 16px;
+  text-align: center;
+}
+
+.vp-empty-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px dashed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.6;
+}
+
+.vp-panel-label {
+  position: absolute;
+  bottom: 4px;
+  left: 6px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.vp-bc-hint {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  color: var(--text-muted);
+  opacity: 0.6;
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.vp-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 20, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+/* Small corner spinner — shown while FT updates but image is already visible */
+.vp-ft-updating {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 8;
+  opacity: 0.7;
+}
+
+/* Footer — single row, same height as before */
+.vp-footer {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--bg-deep);
+}
+
+.vp-select-wrap {
+  position: relative;
+}
+
+.vp-select {
+  font-size: 10px;
+  padding: 4px 24px 4px 8px;
+  cursor: pointer;
+  background: var(--bg-surface);
+}
+
+.vp-select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vp-select-arrow {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* Spinner */
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}

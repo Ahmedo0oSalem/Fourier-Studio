@@ -1,0 +1,76 @@
+.output-viewport {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex: 1;
+}
+
+.output-viewport:hover {
+  border-color: var(--cyan-dim);
+}
+
+.ov-active {
+  border-color: var(--cyan) !important;
+  box-shadow: 0 0 0 1px var(--cyan), var(--shadow-glow-cyan);
+}
+
+.ov-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.ov-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--cyan);
+}
+
+.ov-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-deep);
+  min-height: 80px;
+  position: relative;
+}
+
+.ov-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.ov-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+}
+
+.ov-empty-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  opacity: 0.5;
+  text-align: center;
+  padding: 16px;
+}

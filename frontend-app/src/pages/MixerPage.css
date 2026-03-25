@@ -1,0 +1,55 @@
+.mixer-page {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.mixer-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 12px 12px 12px;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Section */
+.mixer-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mixer-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.mixer-hint {
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+/* Proportional split: inputs get more height than outputs */
+.mixer-inputs  { flex: 1.7; }
+.mixer-outputs { flex: 1; }
+
+.mixer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.mixer-output-row {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
