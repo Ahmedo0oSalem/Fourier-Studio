@@ -38,7 +38,6 @@ def _run_mix(req: MixRequest, cancel_event: threading.Event):
         policy=req.resize_policy,
         fixed_h=req.fixed_height,
         fixed_w=req.fixed_width,
-        keep_aspect=req.keep_aspect,
     )
 
     mask = None

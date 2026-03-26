@@ -17,11 +17,6 @@ ResizePolicy = Literal["smallest", "largest", "fixed"]
 
 
 class ImageProcessor:
-    """
-    Encapsulates a single image and all its FT computations.
-    All image math lives here — none in the API layer.
-    """
-
     def __init__(self, image_id: str, image: np.ndarray):
         self.image_id = image_id
         self._spatial = image.astype(np.float64)
@@ -40,7 +35,7 @@ class ImageProcessor:
         return self._spatial.shape
 
     def resize_to(self, height: int, width: int, keep_aspect: bool = False) -> "ImageProcessor":
-        pil_img = Image.fromarray(self._spatial.astype(np.uint8))
+        pil_img = Image.fromarray(np.clip(self._spatial, 0, 255).astype(np.uint8))
         if keep_aspect:
             pil_img.thumbnail((width, height), Image.LANCZOS)
             new_img = Image.new("L", (width, height), 0)
@@ -52,16 +47,11 @@ class ImageProcessor:
         return ImageProcessor(self.image_id, np.array(pil_img, dtype=np.float64))
 
     def _compute_ft(self):
-        """Lazy-compute and cache the 2D FFT (shifted to center)."""
         if self._ft is None:
             self._ft = np.fft.fft2(self._spatial)
             self._ft_shifted = np.fft.fftshift(self._ft)
 
     def get_ft_raw_component(self, component: FTComponent) -> np.ndarray:
-        """
-        Return the raw (unscaled) FT component array for use in mixing math.
-        Note: magnitude here is the true |F|, NOT log-scaled.
-        """
         self._compute_ft()
         ft = self._ft_shifted
         if component == "magnitude":
@@ -72,14 +62,9 @@ class ImageProcessor:
             return ft.real
         elif component == "imaginary":
             return ft.imag
-        else:
-            raise ValueError(f"Unknown component: {component}")
+        raise ValueError(f"Unknown component: {component}")
 
     def get_ft_component_for_display(self, component: FTComponent) -> np.ndarray:
-        """
-        Return the FT component scaled for visual display.
-        Magnitude uses log scale for perceptual clarity.
-        """
         self._compute_ft()
         ft = self._ft_shifted
         if component == "magnitude":
@@ -90,8 +75,7 @@ class ImageProcessor:
             return ft.real
         elif component == "imaginary":
             return ft.imag
-        else:
-            raise ValueError(f"Unknown component: {component}")
+        raise ValueError(f"Unknown component: {component}")
 
     def get_spatial_image(self) -> np.ndarray:
         return self._spatial.copy()
@@ -105,7 +89,6 @@ class ImageProcessor:
             normalized = np.clip((normalized - 0.5) * contrast + 0.5, 0, 1)
             normalized = np.clip(normalized * brightness, 0, 1)
             normalized = (normalized * 255).astype(np.uint8)
-
         pil_img = Image.fromarray(normalized, mode="L")
         buf = io.BytesIO()
         pil_img.save(buf, format="PNG")
@@ -115,8 +98,7 @@ class ImageProcessor:
         return self.array_to_b64_png(self._spatial, brightness, contrast)
 
     def ft_component_to_b64(self, component: FTComponent, brightness: float = 1.0, contrast: float = 1.0) -> str:
-        arr = self.get_ft_component_for_display(component)
-        return self.array_to_b64_png(arr, brightness, contrast)
+        return self.array_to_b64_png(self.get_ft_component_for_display(component), brightness, contrast)
 
 
 class ImageRegistry:
@@ -139,7 +121,6 @@ class ImageRegistry:
         policy: ResizePolicy,
         fixed_h: int = 512,
         fixed_w: int = 512,
-        keep_aspect: bool = False,
     ) -> tuple[int, int]:
         processors = [self._images[iid] for iid in image_ids if iid in self._images]
         if not processors:
@@ -158,21 +139,18 @@ class ImageRegistry:
 
 class MixerService:
     """
-    Weighted FT component mixing with per-image role assignment.
+    Weighted FT component mixing.
 
-    Each image independently contributes one FT component to the mix,
-    as selected by the user. The mix mode determines how the weighted
-    contributions are assembled back into a complete complex FT:
+    WEIGHT SEMANTICS: weights are kept raw (not normalised to sum=1).
+    A weight of 1.0 means "full contribution", 0.0 means "no contribution".
+    This means the user directly controls the blend ratio:
+      - img1 MAG weight=1.0, img2 MAG weight=0.5 → img1 contributes twice as much magnitude
+      - img1 PHS weight=0.8, img2 PHS weight=0.2 → weighted phase blend
 
-    magnitude_phase mode:
-      - Images assigned "magnitude" → their |F| is weighted and summed → mixed_magnitude
-      - Images assigned "phase"     → their ∠F is weighted and summed → mixed_phase
-      - Reconstruct: mixed_magnitude * exp(j * mixed_phase) → IFFT
-
-    real_imaginary mode:
-      - Images assigned "real"      → their Re(F) weighted and summed → mixed_real
-      - Images assigned "imaginary" → their Im(F) weighted and summed → mixed_imag
-      - Reconstruct: mixed_real + j * mixed_imag → IFFT
+    The raw weighted sum is used directly. If only one image is loaded with
+    weight=1.0, it reconstructs perfectly. If weights sum to more than 1,
+    the result is brighter; less than 1, darker. This is intentional — it
+    lets the user actually see the effect of changing weights.
     """
 
     def __init__(self, registry: ImageRegistry):
@@ -194,7 +172,7 @@ class MixerService:
             time.sleep(3)
 
         h, w = unified_size
-        entries = []  # list of (processor, weight, role)
+        entries = []
         for iid, weight, role in zip(image_ids, weights, image_roles):
             p = self._registry.get(iid)
             if p is not None:
@@ -214,16 +192,13 @@ class MixerService:
         return dummy.spatial_to_b64()
 
     def _mix_magnitude_phase(
-        self,
-        entries: list,
-        shape: tuple[int, int],
-        mask: Optional[np.ndarray],
+        self, entries: list, shape: tuple[int, int], mask: Optional[np.ndarray]
     ) -> np.ndarray:
         h, w = shape
         mixed_mag = np.zeros((h, w), dtype=float)
         mixed_phase = np.zeros((h, w), dtype=float)
-        mag_weight_sum = 0.0
-        phase_weight_sum = 0.0
+        has_mag = False
+        has_phase = False
 
         for p, weight, role in entries:
             p._compute_ft()
@@ -233,38 +208,37 @@ class MixerService:
                 component = np.abs(ft)
                 if mask is not None:
                     component = component * mask
+                # Raw weighted sum — NOT normalised
                 mixed_mag += weight * component
-                mag_weight_sum += weight
+                has_mag = True
 
             elif role == "phase":
                 component = np.angle(ft)
                 if mask is not None:
                     component = component * mask
                 mixed_phase += weight * component
-                phase_weight_sum += weight
+                has_phase = True
 
-            # "real" and "imaginary" roles are ignored in magnitude_phase mode
-            # (user should switch mix_mode if they want those)
-
-        # Normalise each group independently so they don't need to sum to 1 together
-        if mag_weight_sum > 0:
-            mixed_mag /= mag_weight_sum
-        if phase_weight_sum > 0:
-            mixed_phase /= phase_weight_sum
+        # If only one type provided, use the other from first available image
+        if not has_mag and entries:
+            p, _, _ = entries[0]
+            p._compute_ft()
+            mixed_mag = np.abs(p._ft_shifted)
+        if not has_phase and entries:
+            p, _, _ = entries[0]
+            p._compute_ft()
+            mixed_phase = np.angle(p._ft_shifted)
 
         return mixed_mag * np.exp(1j * mixed_phase)
 
     def _mix_real_imaginary(
-        self,
-        entries: list,
-        shape: tuple[int, int],
-        mask: Optional[np.ndarray],
+        self, entries: list, shape: tuple[int, int], mask: Optional[np.ndarray]
     ) -> np.ndarray:
         h, w = shape
         mixed_real = np.zeros((h, w), dtype=float)
         mixed_imag = np.zeros((h, w), dtype=float)
-        real_weight_sum = 0.0
-        imag_weight_sum = 0.0
+        has_real = False
+        has_imag = False
 
         for p, weight, role in entries:
             p._compute_ft()
@@ -273,17 +247,21 @@ class MixerService:
             if role == "real":
                 component = ft.real if mask is None else ft.real * mask
                 mixed_real += weight * component
-                real_weight_sum += weight
+                has_real = True
 
             elif role == "imaginary":
                 component = ft.imag if mask is None else ft.imag * mask
                 mixed_imag += weight * component
-                imag_weight_sum += weight
+                has_imag = True
 
-        if real_weight_sum > 0:
-            mixed_real /= real_weight_sum
-        if imag_weight_sum > 0:
-            mixed_imag /= imag_weight_sum
+        if not has_real and entries:
+            p, _, _ = entries[0]
+            p._compute_ft()
+            mixed_real = p._ft_shifted.real
+        if not has_imag and entries:
+            p, _, _ = entries[0]
+            p._compute_ft()
+            mixed_imag = p._ft_shifted.imag
 
         return mixed_real + 1j * mixed_imag
 

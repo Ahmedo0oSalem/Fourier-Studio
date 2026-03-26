@@ -27,20 +27,15 @@ export default function ImageViewport({ index }) {
   const displayComponent = ftDisplayComponents[index];
   const { brightness, contrast } = viewportSettings[index];
 
-  // Keep previous b64 visible while new one loads — prevents flicker
   const [ftB64, setFtB64] = useState(null);
   const [spatialB64, setSpatialB64] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingFT, setLoadingFT] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Pending b64 values — only swap in when fully loaded
-  const pendingFtB64 = useRef(null);
-  const pendingSpatialB64 = useRef(null);
-
   const dragRef = useRef(null);
   const fileInputRef = useRef(null);
-  // Guard: prevent double file dialog open on double-click
+  // Prevent double-open: track whether dialog is already open
   const dialogOpenRef = useRef(false);
   const color = VIEWPORT_COLORS[index];
 
@@ -48,10 +43,7 @@ export default function ImageViewport({ index }) {
     if (!viewport?.imageId) { setFtB64(null); return; }
     setLoadingFT(true);
     getFTComponent(viewport.imageId, displayComponent, brightness, contrast)
-      .then(r => {
-        // Swap atomically — no intermediate blank state
-        setFtB64(r.data.data_b64);
-      })
+      .then(r => setFtB64(r.data.data_b64))
       .catch(console.error)
       .finally(() => setLoadingFT(false));
   }, [viewport?.imageId, displayComponent, brightness, contrast]);
@@ -63,12 +55,12 @@ export default function ImageViewport({ index }) {
       .catch(() => {});
   }, [viewport?.imageId, brightness, contrast]);
 
-  // When a new image is first uploaded, seed spatialB64 immediately
+  // Seed spatialB64 immediately from store when image changes
+  // (covers both first load and after resize-policy updates)
   useEffect(() => {
-    if (viewport?.spatialB64 && !spatialB64) {
-      setSpatialB64(viewport.spatialB64);
-    }
-  }, [viewport?.spatialB64]);
+    if (viewport?.spatialB64) setSpatialB64(viewport.spatialB64);
+    else if (!viewport) setSpatialB64(null);
+  }, [viewport?.imageId, viewport?.spatialB64]);
 
   const handleFileSelect = useCallback(async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
@@ -76,7 +68,7 @@ export default function ImageViewport({ index }) {
     try {
       const res = await uploadImage(file);
       const { image_id, width, height, spatial_b64 } = res.data;
-      setSpatialB64(spatial_b64);  // seed immediately so no blank flash
+      setSpatialB64(spatial_b64);
       setViewport(index, { imageId: image_id, spatialB64: spatial_b64, width, height, filename: file.name });
     } catch (e) {
       console.error('Upload failed:', e);
@@ -85,14 +77,13 @@ export default function ImageViewport({ index }) {
     }
   }, [index, setViewport]);
 
-  // FIX: use onClick with a guard instead of onDoubleClick
-  // onDoubleClick fires twice from nested divs and re-opens the dialog
-  const handleOpenFile = useCallback(() => {
+  // Single open-file handler used for BOTH empty and loaded states
+  // Guard prevents the dialog firing twice from event bubbling on dblclick
+  const openFileDialog = useCallback(() => {
     if (dialogOpenRef.current) return;
     dialogOpenRef.current = true;
     fileInputRef.current?.click();
-    // Reset guard after dialog would have opened
-    setTimeout(() => { dialogOpenRef.current = false; }, 500);
+    setTimeout(() => { dialogOpenRef.current = false; }, 600);
   }, []);
 
   const handleDrop = useCallback((e) => {
@@ -101,9 +92,9 @@ export default function ImageViewport({ index }) {
     handleFileSelect(e.dataTransfer.files[0]);
   }, [handleFileSelect]);
 
+  // Mouse-drag on loaded spatial image = brightness/contrast
   const handleMouseDown = useCallback((e) => {
     if (!viewport?.imageId) return;
-    // Don't start drag on double-click (button === 0 only, and not a fast click)
     dragRef.current = { x: e.clientX, y: e.clientY, brightness, contrast };
     const onMove = (ev) => {
       const dx = (ev.clientX - dragRef.current.x) / 100;
@@ -156,14 +147,20 @@ export default function ImageViewport({ index }) {
 
       {/* Dual panels */}
       <div className="vp-panels">
-        {/* Spatial panel */}
+        {/* Spatial panel — double-click ALWAYS opens file dialog (empty or loaded) */}
         <div
           className="vp-panel vp-panel-spatial"
-          onDoubleClick={isEmpty ? handleOpenFile : undefined}
+          onDoubleClick={openFileDialog}
           onMouseDown={!isEmpty ? handleMouseDown : undefined}
-          title={isEmpty ? 'Double-click to open image' : 'Drag: left/right = contrast, up/down = brightness. Double-click to replace.'}
+          title={isEmpty
+            ? 'Double-click to open image'
+            : 'Double-click to replace · Drag up/down = brightness, left/right = contrast'}
         >
-          {loading && <div className="vp-overlay"><RefreshCw size={18} className="spin" style={{ color }} /></div>}
+          {loading && (
+            <div className="vp-overlay">
+              <RefreshCw size={18} className="spin" style={{ color }} />
+            </div>
+          )}
           {!isEmpty && spatialB64 ? (
             <img
               className="vp-image"
@@ -176,7 +173,9 @@ export default function ImageViewport({ index }) {
               <div className="vp-empty-icon" style={{ borderColor: color, color }}>
                 <Upload size={16} />
               </div>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Double-click or drop image</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Double-click or drop image
+              </p>
             </div>
           )}
           <div className="vp-panel-label">SPATIAL</div>
@@ -187,13 +186,15 @@ export default function ImageViewport({ index }) {
 
         {/* FT panel */}
         <div className="vp-panel vp-panel-ft">
-          {/* Spinner only shown when no existing image yet */}
           {loadingFT && !ftB64 && (
-            <div className="vp-overlay"><RefreshCw size={18} className="spin" style={{ color }} /></div>
+            <div className="vp-overlay">
+              <RefreshCw size={18} className="spin" style={{ color }} />
+            </div>
           )}
-          {/* Small corner spinner when updating existing image — no flicker */}
           {loadingFT && ftB64 && (
-            <div className="vp-ft-updating"><RefreshCw size={11} className="spin" style={{ color }} /></div>
+            <div className="vp-ft-updating">
+              <RefreshCw size={11} className="spin" style={{ color }} />
+            </div>
           )}
           {!isEmpty && ftB64 ? (
             <img
@@ -230,15 +231,16 @@ export default function ImageViewport({ index }) {
         </div>
       </div>
 
+      {/* Hidden file input — value reset so same file can re-trigger onChange */}
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
         style={{ display: 'none' }}
         onChange={e => {
-          handleFileSelect(e.target.files[0]);
-          // Reset value so same file can be re-selected later
-          e.target.value = '';
+          const file = e.target.files[0];
+          e.target.value = ''; // Reset so same file can be picked again
+          handleFileSelect(file);
         }}
       />
     </div>

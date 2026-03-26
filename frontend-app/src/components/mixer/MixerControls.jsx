@@ -1,7 +1,7 @@
-import { useRef } from 'react';
-import { Play, Settings2, Square, Cpu } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Settings2, Square, Cpu } from 'lucide-react';
 import useStore from '@/store/useStore';
-import { mixImages } from '@/utils/api';
+import { mixImages, resizeImages } from '@/utils/api';
 import './MixerControls.css';
 
 const VIEWPORT_COLORS = ['var(--cyan)', 'var(--amber)', 'var(--violet)', 'var(--green)'];
@@ -9,18 +9,19 @@ const VIEWPORT_LABELS = ['IMG 01', 'IMG 02', 'IMG 03', 'IMG 04'];
 
 const ROLE_OPTIONS = {
   magnitude_phase: [
-    { value: 'magnitude', label: 'Magnitude', short: 'MAG' },
-    { value: 'phase',     label: 'Phase',     short: 'PHS' },
+    { value: 'magnitude', short: 'MAG' },
+    { value: 'phase',     short: 'PHS' },
   ],
   real_imaginary: [
-    { value: 'real',      label: 'Real',      short: 'RE' },
-    { value: 'imaginary', label: 'Imaginary', short: 'IM' },
+    { value: 'real',      short: 'RE' },
+    { value: 'imaginary', short: 'IM' },
   ],
 };
 
 export default function MixerControls() {
+  const store = useStore();
   const {
-    viewports,
+    viewports, setViewport,
     mixWeights, setMixWeight,
     mixMode, setMixMode,
     ftMixRoles, setFTMixRole,
@@ -34,59 +35,131 @@ export default function MixerControls() {
     simulateDelay, setSimulateDelay,
     isMixing, setIsMixing,
     mixProgress, setMixProgress,
-  } = useStore();
+  } = store;
 
-  const abortRef = useRef(null);
+  // Always-current ref — timeout reads this, never a stale closure
+  const latestRef = useRef({});
+  latestRef.current = {
+    viewports, mixWeights, ftMixRoles, mixMode,
+    resizePolicy, keepAspect, regionEnabled, regionFraction, regionType,
+    activeOutput, simulateDelay,
+  };
+
+  const abortRef     = useRef(null);
+  const debounceRef  = useRef(null);
+  const progressRef  = useRef(null);
+  const resizeDebRef = useRef(null);
+
   const roleOptions = ROLE_OPTIONS[mixMode];
 
-  const handleMix = async () => {
+  // ── Run mix using latest values from ref ──────────────────────────────────
+  const runMix = () => {
+    const {
+      viewports, mixWeights, ftMixRoles, mixMode,
+      resizePolicy, keepAspect, regionEnabled, regionFraction, regionType,
+      activeOutput, simulateDelay,
+    } = latestRef.current;
+
     const active = viewports
       .map((v, i) => ({ v, i }))
       .filter(({ v }) => v?.imageId);
 
     if (active.length === 0) return;
 
+    // Cancel any in-flight request
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
     setIsMixing(true);
     setMixProgress(10);
-    const progressInterval = setInterval(() => {
-      setMixProgress((p) => Math.min(p + 5, 85));
-    }, 200);
+    clearInterval(progressRef.current);
+    progressRef.current = setInterval(() => {
+      setMixProgress(p => Math.min(p + 4, 85));
+    }, 150);
 
-    try {
-      const res = await mixImages(
-        {
-          image_ids:   active.map(({ v }) => v.imageId),
-          weights:     active.map(({ i }) => mixWeights[i]),
-          image_roles: active.map(({ i }) => ftMixRoles[i]),
-          mix_mode:    mixMode,
-          resize_policy: resizePolicy,
-          fixed_height: 512,
-          fixed_width:  512,
-          keep_aspect:  keepAspect,
-          region_fraction: regionEnabled ? regionFraction : null,
-          region_type:     regionType,
-          simulate_delay:  simulateDelay,
-        },
-        controller.signal
-      );
-      clearInterval(progressInterval);
+    mixImages(
+      {
+        image_ids:       active.map(({ v }) => v.imageId),
+        weights:         active.map(({ i }) => mixWeights[i]),
+        image_roles:     active.map(({ i }) => ftMixRoles[i]),
+        mix_mode:        mixMode,
+        resize_policy:   resizePolicy,
+        fixed_height:    512,
+        fixed_width:     512,
+        keep_aspect:     keepAspect,
+        region_fraction: regionEnabled ? regionFraction : null,
+        region_type:     regionType,
+        simulate_delay:  simulateDelay,
+      },
+      controller.signal
+    ).then(res => {
+      clearInterval(progressRef.current);
       setMixProgress(100);
       setOutputImage(activeOutput, res.data.result_b64);
-      setTimeout(() => { setMixProgress(0); setIsMixing(false); }, 400);
-    } catch (e) {
-      clearInterval(progressInterval);
-      if (e.name !== 'CanceledError') console.error('Mix failed:', e);
+      setTimeout(() => { setMixProgress(0); setIsMixing(false); }, 300);
+    }).catch(e => {
+      clearInterval(progressRef.current);
+      if (e.code !== 'ERR_CANCELED' && e.name !== 'CanceledError') {
+        console.error('Mix failed:', e);
+      }
       setMixProgress(0);
       setIsMixing(false);
-    }
+    });
   };
+
+  // ── Trigger mix with debounce whenever any mix input changes ──────────────
+  useEffect(() => {
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(runMix, 180);
+    return () => clearTimeout(debounceRef.current);
+  }, [
+    // Stringify to detect deep changes without triggering on reference changes
+    JSON.stringify(viewports.map(v => v?.imageId)),
+    JSON.stringify(mixWeights),
+    JSON.stringify(ftMixRoles),
+    mixMode, resizePolicy, keepAspect,
+    regionEnabled, regionFraction, regionType,
+    activeOutput, simulateDelay,
+  ]);
+
+  // ── Update input viewport previews to match resize policy ─────────────────
+  useEffect(() => {
+    const loaded = viewports.filter(v => v?.imageId);
+    if (loaded.length < 2) return;
+
+    clearTimeout(resizeDebRef.current);
+    resizeDebRef.current = setTimeout(async () => {
+      try {
+        const res = await resizeImages(
+          loaded.map(v => v.imageId),
+          resizePolicy, 512, 512, keepAspect
+        );
+        const results = res.data.results;
+        // Update each viewport's displayed spatialB64 in the store
+        useStore.setState(s => {
+          const vps = s.viewports.map(v => {
+            if (v?.imageId && results[v.imageId]) {
+              return { ...v, spatialB64: results[v.imageId] };
+            }
+            return v;
+          });
+          return { viewports: vps };
+        });
+      } catch (e) {
+        console.warn('Resize preview failed:', e);
+      }
+    }, 300);
+
+    return () => clearTimeout(resizeDebRef.current);
+  }, [
+    JSON.stringify(viewports.map(v => v?.imageId)),
+    resizePolicy, keepAspect,
+  ]);
 
   const handleStop = () => {
     if (abortRef.current) abortRef.current.abort();
+    clearInterval(progressRef.current);
     setIsMixing(false);
     setMixProgress(0);
   };
@@ -107,6 +180,7 @@ export default function MixerControls() {
         </div>
         <p className="mc-hint">
           Set each image's <strong>role</strong> and <strong>weight</strong> below.
+          Output updates automatically.
         </p>
       </div>
 
@@ -166,6 +240,7 @@ export default function MixerControls() {
           <input type="checkbox" checked={keepAspect} onChange={e => setKeepAspect(e.target.checked)} />
           <span>Keep Aspect Ratio</span>
         </label>
+        <p className="mc-hint">Applied to both input previews and output.</p>
       </div>
 
       <div className="sep" />
@@ -173,15 +248,11 @@ export default function MixerControls() {
       {/* Frequency region */}
       <div className="mc-section">
         <div className="mc-section-title">Frequency Region</div>
-
-        {/* Enable/disable toggle */}
         <label className="mc-checkbox-row">
           <input type="checkbox" checked={regionEnabled}
             onChange={e => setRegionEnabled(e.target.checked)} />
           <span>Enable Region Selection</span>
         </label>
-
-        {/* Only show controls when enabled */}
         {regionEnabled && (
           <>
             <div className="mc-toggle-group">
@@ -198,9 +269,7 @@ export default function MixerControls() {
               />
               <span className="mc-weight-val">{Math.round(regionFraction * 100)}%</span>
             </div>
-            <p className="mc-hint" style={{ marginTop: 2 }}>
-              Rectangle shown on each FT panel above. Unified across all 4 images.
-            </p>
+            <p className="mc-hint">Unified rectangle shown on all FT panels.</p>
           </>
         )}
       </div>
@@ -231,28 +300,25 @@ export default function MixerControls() {
 
       <div className="mc-spacer" />
 
-      {isMixing && (
-        <div className="mc-section">
-          <div className="progress-bar" style={{ marginBottom: 8 }}>
-            <div className="progress-bar-fill" style={{ width: `${mixProgress}%` }} />
-          </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)', textAlign: 'center' }}>
-            Computing IFFT…
-          </div>
-        </div>
-      )}
-
-      <div className="mc-actions">
+      {/* Live status */}
+      <div className="mc-live-row">
         {isMixing ? (
-          <button className="btn btn-amber w-full" onClick={handleStop}>
-            <Square size={12} /> Cancel
-          </button>
+          <>
+            <div className="progress-bar mc-progress">
+              <div className="progress-bar-fill" style={{ width: `${mixProgress}%` }} />
+            </div>
+            <button className="btn btn-amber mc-cancel-btn" onClick={handleStop}>
+              <Square size={10} /> Cancel
+            </button>
+          </>
         ) : (
-          <button className="btn btn-primary w-full" onClick={handleMix} disabled={activeCount === 0}>
-            <Play size={12} /> Mix ({activeCount} image{activeCount !== 1 ? 's' : ''})
-          </button>
+          <div className="mc-live-idle">
+            <div className="mc-live-dot" />
+            <span>Live — updates automatically</span>
+          </div>
         )}
       </div>
+
     </aside>
   );
 }

@@ -178,3 +178,41 @@
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
+
+/* Live status row at bottom */
+.mc-live-row {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mc-progress {
+  flex: 1;
+}
+
+.mc-cancel-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 10px;
+}
+
+.mc-live-idle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.mc-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: pulse 2s infinite;
+  flex-shrink: 0;
+}

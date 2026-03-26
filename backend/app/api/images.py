@@ -106,7 +106,6 @@ async def resize_images(req: ResizeRequest):
         policy=req.policy,
         fixed_h=req.fixed_height,
         fixed_w=req.fixed_width,
-        keep_aspect=req.keep_aspect,
     )
 
     results = {}
