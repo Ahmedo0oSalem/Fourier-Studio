@@ -4,6 +4,13 @@ const useStore = create((set, get) => ({
   mode: 'mixer',
   setMode: (mode) => set({ mode }),
 
+  // ── THEME ─────────────────────────────────────────────────────────────────────
+  theme: 'dark',   // 'dark' | 'light'
+  setTheme: (theme) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    set({ theme });
+  },
+
   // ── MIXER STATE ───────────────────────────────────────────────────────────────
   viewports: [null, null, null, null],
   setViewport: (index, data) =>

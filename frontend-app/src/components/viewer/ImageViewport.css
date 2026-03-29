@@ -1,209 +1,194 @@
+/* ══════════════════════════════════════════════
+   IMAGE VIEWPORT — Cassette/VHS tape bay slot
+══════════════════════════════════════════════ */
 .image-viewport {
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, rgba(20,0,48,0.9) 0%, rgba(7,0,15,0.95) 100%);
+  border: 1px solid rgba(191,0,255,0.22);
+  border-radius: var(--r2);
   overflow: hidden;
-  transition: border-color 0.2s, box-shadow 0.2s;
   position: relative;
   min-height: 0;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+
+/* Corner tick marks — hardware panel style */
+.image-viewport::before {
+  content: '';
+  position: absolute;
+  inset: 0; z-index: 4;
+  border-radius: var(--r2);
+  pointer-events: none;
+  background:
+    /* top-left corner */
+    linear-gradient(to right,  var(--vp-color, rgba(191,0,255,0.4)) 0, var(--vp-color, rgba(191,0,255,0.4)) 12px, transparent 12px) 0 0 / 100% 1px no-repeat,
+    linear-gradient(to bottom, var(--vp-color, rgba(191,0,255,0.4)) 0, var(--vp-color, rgba(191,0,255,0.4)) 12px, transparent 12px) 0 0 / 1px 100% no-repeat,
+    /* bottom-right corner */
+    linear-gradient(to left,   var(--vp-color, rgba(191,0,255,0.4)) 0, var(--vp-color, rgba(191,0,255,0.4)) 12px, transparent 12px) 100% 100% / 100% 1px no-repeat,
+    linear-gradient(to top,    var(--vp-color, rgba(191,0,255,0.4)) 0, var(--vp-color, rgba(191,0,255,0.4)) 12px, transparent 12px) 100% 100% / 1px 100% no-repeat;
 }
 
 .image-viewport:hover {
-  border-color: var(--vp-color, var(--border));
-  box-shadow: 0 0 0 1px var(--vp-color, transparent), 0 4px 20px rgba(0,0,0,0.3);
+  border-color: var(--vp-color, rgba(191,0,255,0.5));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--vp-color) 30%, transparent);
 }
 
 .vp-drag {
   border-color: var(--cyan) !important;
-  box-shadow: var(--shadow-glow-cyan) !important;
+  box-shadow: var(--glow-cyan) !important;
 }
 
-/* Header */
+/* ── Header — channel label strip ── */
 .vp-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-  gap: 8px;
-  background: var(--bg-deep);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 8px;
+  background: rgba(0,0,0,0.6);
+  border-bottom: 1px solid rgba(191,0,255,0.15);
+  flex-shrink: 0; gap: 6px;
+  position: relative;
 }
 
 .vp-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
+  display: flex; align-items: center; gap: 5px;
+  min-width: 0; flex: 1;
 }
 
 .vp-index {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: var(--font-hud);
+  font-size: 9px; font-weight: 700; letter-spacing: 0.18em;
   flex-shrink: 0;
+  text-shadow: 0 0 8px currentColor;
 }
 
-/* "display" badge — inline in the header, no layout impact */
 .vp-display-tag {
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: var(--bg-overlay);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 1px 5px;
+  font-family: var(--font-hud);
+  font-size: 6px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-lo);
+  background: rgba(191,0,255,0.06);
+  border: 1px solid rgba(191,0,255,0.15);
+  border-radius: 1px; padding: 1px 4px;
   flex-shrink: 0;
-  opacity: 0.7;
 }
 
 .vp-filename {
-  font-size: 10px;
-  color: var(--text-muted);
-  max-width: 100px;
+  font-family: var(--font-crt);
+  font-size: 11px; color: var(--text-lo);
+  max-width: 80px;
 }
 
-.vp-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
+.vp-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
-/* Panels */
+/* ── Dual screen panels ── */
 .vp-panels {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  flex: 1;
-  min-height: 0;
-  background: var(--border);
+  gap: 0;
+  flex: 1; min-height: 0;
+}
+
+/* Divider between spatial and FT */
+.vp-panels::after {
+  display: none;
 }
 
 .vp-panel {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-deep);
+  display: flex; align-items: center; justify-content: center;
+  background: #000;
   overflow: hidden;
-  min-height: 100px;
+  min-height: 0;
+}
+
+/* Phosphor CRT glow on panels */
+.vp-panel:first-child { border-right: 1px solid rgba(191,0,255,0.12); }
+
+/* Scanlines */
+.vp-panel::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, transparent 0, transparent 2px,
+    rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px
+  );
+}
+
+/* VHS color fringe on top/bottom */
+.vp-panel::before {
+  content: '';
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(180deg,
+      rgba(255,0,110,0.04) 0%, transparent 8%,
+      transparent 92%, rgba(0,245,255,0.04) 100%
+    );
 }
 
 .vp-panel-spatial { cursor: crosshair; }
 
-.vp-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
+.vp-image { width: 100%; height: 100%; object-fit: contain; display: block; z-index: 1; position: relative; }
 
 .vp-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 100%;
-  cursor: pointer;
-  padding: 16px;
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; height: 100%; cursor: pointer; padding: 12px; text-align: center;
+  position: relative; z-index: 1;
 }
 
 .vp-empty-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
+  width: 32px; height: 32px;
   border: 1px dashed;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.6;
+  border-radius: 2px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0.45;
+  box-shadow: 0 0 8px currentColor;
 }
 
 .vp-panel-label {
-  position: absolute;
-  bottom: 4px;
-  left: 6px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-  opacity: 0.6;
-  pointer-events: none;
+  position: absolute; bottom: 3px; left: 5px;
+  font-family: var(--font-hud); font-size: 7px; letter-spacing: 0.16em;
+  color: var(--text-lo); opacity: 0.85; pointer-events: none; z-index: 4;
 }
 
 .vp-bc-hint {
-  position: absolute;
-  bottom: 4px;
-  right: 6px;
-  color: var(--text-muted);
-  opacity: 0.6;
-  font-size: 9px;
-  pointer-events: none;
+  position: absolute; bottom: 3px; right: 5px;
+  font-family: var(--font-crt); font-size: 10px;
+  color: var(--violet); opacity: 0.55; pointer-events: none; z-index: 4;
 }
 
 .vp-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(8, 12, 20, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
+  position: absolute; inset: 0; z-index: 10;
+  background: rgba(7,0,15,0.8);
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
 }
 
-/* Small corner spinner — shown while FT updates but image is already visible */
 .vp-ft-updating {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  z-index: 8;
-  opacity: 0.7;
+  position: absolute; top: 4px; right: 4px; z-index: 5; opacity: 0.6;
 }
 
-/* Footer — single row, same height as before */
+/* ── Footer: FT selector — like a channel mode switch ── */
 .vp-footer {
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
+  padding: 4px 8px;
+  border-top: 1px solid rgba(191,0,255,0.12);
   flex-shrink: 0;
-  background: var(--bg-deep);
+  background: rgba(0,0,0,0.5);
 }
 
-.vp-select-wrap {
-  position: relative;
-}
+.vp-select-wrap { position: relative; }
 
 .vp-select {
-  font-size: 10px;
-  padding: 4px 24px 4px 8px;
+  font-family: var(--font-hud); font-size: 8px; letter-spacing: 0.08em;
+  padding: 3px 20px 3px 6px;
+  background: rgba(7,0,15,0.8);
+  color: var(--text-mid);
+  border-color: rgba(191,0,255,0.2);
   cursor: pointer;
-  background: var(--bg-surface);
+  border-radius: 2px;
 }
-
-.vp-select:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+.vp-select:hover { border-color: var(--violet); }
+.vp-select:disabled { opacity: 0.25; cursor: not-allowed; }
 
 .vp-select-arrow {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-/* Spinner */
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  color: var(--violet); pointer-events: none;
 }

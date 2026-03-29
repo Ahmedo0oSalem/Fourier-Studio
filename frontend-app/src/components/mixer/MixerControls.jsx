@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Settings2, Square, Cpu } from 'lucide-react';
 import useStore from '@/store/useStore';
 import { mixImages, resizeImages } from '@/utils/api';
+import InfoCard from '@/components/common/InfoCard';
+import { MIXER_INFO } from '@/utils/education';
 import './MixerControls.css';
 
 const VIEWPORT_COLORS = ['var(--cyan)', 'var(--amber)', 'var(--violet)', 'var(--green)'];
@@ -182,6 +184,11 @@ export default function MixerControls() {
           Set each image's <strong>role</strong> and <strong>weight</strong> below.
           Output updates automatically.
         </p>
+        <InfoCard
+          spatial={MIXER_INFO.mixMode.spatial}
+          frequency={MIXER_INFO.mixMode.frequency}
+          duality={MIXER_INFO.mixMode.duality}
+        />
       </div>
 
       <div className="sep" />
@@ -189,6 +196,11 @@ export default function MixerControls() {
       {/* Per-image role + weight */}
       <div className="mc-section">
         <div className="mc-section-title">Image Contributions</div>
+        <InfoCard
+          spatial={MIXER_INFO.roles.spatial}
+          frequency={MIXER_INFO.roles.frequency}
+          duality={MIXER_INFO.roles.duality}
+        />
         {VIEWPORT_LABELS.map((label, i) => {
           const color = VIEWPORT_COLORS[i];
           const disabled = !viewports[i]?.imageId;
@@ -248,6 +260,11 @@ export default function MixerControls() {
       {/* Frequency region */}
       <div className="mc-section">
         <div className="mc-section-title">Frequency Region</div>
+        <InfoCard
+          spatial={MIXER_INFO.region.spatial}
+          frequency={MIXER_INFO.region.frequency}
+          duality={MIXER_INFO.region.duality}
+        />
         <label className="mc-checkbox-row">
           <input type="checkbox" checked={regionEnabled}
             onChange={e => setRegionEnabled(e.target.checked)} />

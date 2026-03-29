@@ -10,43 +10,40 @@ export default function MixerPage() {
 
   return (
     <div className="mixer-page">
-      <div className="mixer-main">
 
-        {/* ── Input grid ── */}
-        <section className="mixer-section mixer-inputs">
-          <header className="mixer-section-header">
-            <span className="label">Input Images</span>
-            <span className="badge badge-cyan">{loadedCount} / 4 loaded</span>
-            <span className="mixer-hint text-xs">
-              Double-click a slot to load · Drag &amp; drop supported · Drag on image to adjust brightness/contrast
-            </span>
-          </header>
-          <div className="mixer-grid">
-            {[0, 1, 2, 3].map(i => (
-              <ImageViewport key={i} index={i} />
-            ))}
+      {/* ── Top strip: 4 input slots side by side like tape cassette bays ── */}
+      <div className="mixer-tape-deck">
+        <div className="mixer-deck-label">
+          <span className="deck-title">▶ INPUT CHANNELS</span>
+          <span className="badge badge-cyan">{loadedCount} / 4</span>
+          <span className="deck-hint">DBL-CLICK TO LOAD · DRAG TO ADJUST B/C</span>
+        </div>
+        <div className="mixer-slots">
+          {[0, 1, 2, 3].map(i => (
+            <ImageViewport key={i} index={i} />
+          ))}
+        </div>
+      </div>
+
+      {/* ── Bottom area: output screens + controls side by side ── */}
+      <div className="mixer-bottom">
+
+        {/* Output screens — like broadcast monitors */}
+        <div className="mixer-monitors">
+          <div className="monitors-label">
+            <span className="deck-title">▶ OUTPUT MONITORS</span>
+            <span className="deck-hint">CLICK TO SELECT TARGET</span>
           </div>
-        </section>
-
-        {/* ── Output row ── */}
-        <section className="mixer-section mixer-outputs">
-          <header className="mixer-section-header">
-            <span className="label">Mix Output</span>
-            <span className="badge badge-amber">2 Output Ports</span>
-            <span className="mixer-hint text-xs">
-              Click an output to set as target · Download result as PNG
-            </span>
-          </header>
-          <div className="mixer-output-row">
+          <div className="monitors-row">
             <OutputViewport index={0} />
             <OutputViewport index={1} />
           </div>
-        </section>
+        </div>
 
+        {/* Controls panel */}
+        <MixerControls />
       </div>
 
-      {/* ── Sidebar ── */}
-      <MixerControls />
     </div>
   );
 }

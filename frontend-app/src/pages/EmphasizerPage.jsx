@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Upload, RefreshCw, ChevronDown, Repeat } from 'lucide-react';
 import useStore from '@/store/useStore';
 import { uploadImage, applyEmphasizer } from '@/utils/api';
+import InfoCard from '@/components/common/InfoCard';
+import { EMPHASIZER_INFO } from '@/utils/education';
 import './EmphasizerPage.css';
 
 // 9 core actions — Fourier Repeat removed, now a separate post-processing control
@@ -225,8 +227,8 @@ export default function EmphasizerPage() {
           </div>
           <p className="ep-domain-hint">
             {emphDomain === 'spatial'
-              ? 'Action applied to the image → see how FT changes'
-              : 'Action applied to the FT → see how the image changes'}
+              ? '🖼 You are modifying the image. Watch how its frequency spectrum reacts in real time.'
+              : '📡 You are modifying the FT directly. Watch how the image reconstructed by IFFT changes.'}
           </p>
         </div>
 
@@ -250,6 +252,20 @@ export default function EmphasizerPage() {
           <div className="ep-section-title">Parameters</div>
           <ParamControls action={emphAction} params={emphParams} setParam={setEmphParam} />
         </div>
+
+        <div className="sep" />
+
+        {/* Educational info card — updates when action changes */}
+        {EMPHASIZER_INFO[emphAction] && (
+          <div className="ep-section" style={{ paddingTop: 0, paddingBottom: 0 }}>
+            <InfoCard
+              key={emphAction}
+              spatial={EMPHASIZER_INFO[emphAction].spatial}
+              frequency={EMPHASIZER_INFO[emphAction].frequency}
+              duality={EMPHASIZER_INFO[emphAction].duality}
+            />
+          </div>
+        )}
 
         <div className="sep" />
 
