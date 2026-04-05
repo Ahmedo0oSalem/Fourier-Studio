@@ -1,24 +1,13 @@
-# ── Python ──────────────────────────────────────────────────────────
-__pycache__/
+# ── Python (Universal) ──────────────────────────────────────────────
+**/__pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/env/
+**/dist/
+**/build/
 
 # Virtual environments
 .venv/
@@ -26,11 +15,16 @@ venv/
 ENV/
 env/
 
-# ── Node / Frontend ──────────────────────────────────────────────────
-frontend-app/node_modules/
-frontend-app/dist/
-frontend-app/.vite/
-*.local
+# ── Node / Frontend (Universal) ─────────────────────────────────────
+**/node_modules/
+**/dist/
+**/.vite/
+**/.next/
+**/out/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
 
 # ── Environment / Secrets ────────────────────────────────────────────
 .env
@@ -38,12 +32,9 @@ frontend-app/.vite/
 !.env.example
 *.secret
 
-# ── IDE / Editor ─────────────────────────────────────────────────────
+# ── System & IDE ────────────────────────────────────────────────────
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
 .DS_Store
 Thumbs.db
 
